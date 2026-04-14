@@ -1,0 +1,163 @@
+stages:
+  - bundle
+  - package
+  - deploy
+
+# Cancel older pipelines when a new tag is pushed
+workflow:
+  auto_cancel:
+    on_new_commit: interruptible
+
+variables:
+  R2_BUCKET: "itertron-releases"
+  ARTIFACT_DOWNLOAD_ATTEMPTS: 3
+  # Download artifacts directly from GitLab instead of CDN to avoid TLS handshake
+  # timeouts against cdn.artifacts.gitlab-static.net on the local runner
+  FF_USE_DIRECT_DOWNLOAD: "false"
+  # Node.js memory management
+  NODE_OPTIONS: "--max-old-space-size=4096"
+  # npm configuration for stability
+  NPM_CONFIG_MAXSOCKETS: "1"
+  NPM_CONFIG_NETWORK_TIMEOUT: "300000"
+  # Skip cleaning node_modules during checkout — shell executor shares workspace
+  # with the bundle job's cached node_modules, and git clean fails on it
+  GIT_CLEAN_FLAGS: "-ffdx -e node_modules/"
+
+# Build the obfuscated JS bundle once (platform-independent)
+bundle:
+  stage: bundle
+  tags: [macos]
+  resource_group: build
+  interruptible: true
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v/'
+  cache:
+    key:
+      files:
+        - package-lock.json
+      prefix: npm
+    paths:
+      - node_modules/
+  script:
+    # Install with conservative settings (global config applied via env vars)
+    - npm ci --prefer-offline
+    - ./scripts/ci-bundle.sh
+  artifacts:
+    paths:
+      - dist/itertron.mjs
+      - scripts/
+      - site/
+    expire_in: 1 day
+
+.package_template: &package_template
+  stage: package
+  tags: [macos]
+  interruptible: true
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v/'
+  needs:
+    - bundle
+  variables:
+    GIT_STRATEGY: none
+  artifacts:
+    paths:
+      - dist/artifacts/
+    expire_in: 1 day
+
+build:darwin-arm64:
+  <<: *package_template
+  script:
+    - ./scripts/ci-package-target.sh darwin arm64
+
+build:darwin-x64:
+  <<: *package_template
+  script:
+    - ./scripts/ci-package-target.sh darwin x64
+
+build:linux-arm64:
+  <<: *package_template
+  script:
+    - ./scripts/ci-package-target.sh linux arm64
+
+build:linux-x64:
+  <<: *package_template
+  script:
+    - ./scripts/ci-package-target.sh linux x64
+
+build:win32-arm64:
+  <<: *package_template
+  script:
+    - ./scripts/ci-package-target.sh win32 arm64
+
+build:win32-x64:
+  <<: *package_template
+  script:
+    - ./scripts/ci-package-target.sh win32 x64
+
+# Cross-compile llama-server for ARM64 Windows (llvm-mingw, dotprod+i8mm+REPACK)
+build:llama-arm64-win:
+  stage: package
+  tags: [macos]
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v/'
+      when: manual
+  needs: []
+  artifacts:
+    paths:
+      - dist/artifacts/
+    expire_in: 1 day
+  script:
+    - brew install cmake ninja 2>/dev/null || true
+    - ./scripts/build-llama-arm64-win.sh dist/llama-arm64-win
+    - mkdir -p dist/artifacts
+    - cd dist/llama-arm64-win && zip -r ../artifacts/llama-server-arm64-win.zip . && cd ../..
+    # Upload directly to a stable R2 path (not versioned with itertron releases)
+    - npm install wrangler --no-save --prefer-offline
+    - npx wrangler r2 object put "${R2_BUCKET}/releases/llama/llama-server-arm64-win.zip" --file=dist/artifacts/llama-server-arm64-win.zip --remote
+
+# Upload binaries to R2 + update Pages with latest.txt
+deploy:
+  stage: deploy
+  tags: [macos]
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v/'
+  variables:
+    GIT_STRATEGY: none
+  needs:
+    - bundle
+    - build:darwin-arm64
+    - build:darwin-x64
+    - build:linux-arm64
+    - build:linux-x64
+    - build:win32-arm64
+    - build:win32-x64
+  cache:
+    key: wrangler
+    paths:
+      - node_modules/
+  before_script:
+    - npm install wrangler --no-save --prefer-offline
+  script:
+    # Upload binaries to R2 (parallel with error checking)
+    - |
+      pids=""
+      for f in dist/artifacts/*; do
+        echo "==> Uploading $(basename $f) to R2..."
+        npx wrangler r2 object put "${R2_BUCKET}/releases/${CI_COMMIT_TAG}/$(basename $f)" --file="$f" --remote &
+        pids="$pids $!"
+      done
+      fail=0
+      for pid in $pids; do
+        wait "$pid" || fail=1
+      done
+      [ "$fail" -eq 0 ] || { echo "ERROR: One or more uploads failed"; exit 1; }
+    # Upload latest.txt to R2
+    - echo "${CI_COMMIT_TAG}" > /tmp/latest.txt
+    - npx wrangler r2 object put "${R2_BUCKET}/releases/latest.txt" --file=/tmp/latest.txt --remote
+    # Deploy install scripts to Cloudflare Pages
+    - mkdir -p deploy
+    - cp site/install.sh deploy/
+    - cp site/install.ps1 deploy/
+    - cp site/uninstall.sh deploy/
+    - cp site/uninstall.ps1 deploy/
+    - npx wrangler pages deploy deploy --project-name=itertron --commit-dirty=true
