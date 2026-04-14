@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.DS_Store
+.env
+.itertron/
+builds/
+*.log
+.worktrees/
+.npm/
+cache/

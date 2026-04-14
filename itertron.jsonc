@@ -1,0 +1,9 @@
+{
+  "autoDreamEnabled": true,
+  "compaction": {
+    "threshold": 267000
+  },
+  "dreamMinSessions": 9,
+  "dreamMinHours": 25,
+  "autoMemoryEnabled": true
+}

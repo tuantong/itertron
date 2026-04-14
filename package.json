@@ -1,0 +1,54 @@
+{
+  "name": "itertron",
+  "version": "0.2.4",
+  "license": "MIT",
+  "author": "Tong Cong Tuan",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/tuantong/itertron"
+  },
+  "description": "AI coding agent TUI built with TypeScript, React/Ink, and SQLite",
+  "type": "module",
+  "scripts": {
+    "dev": "node --no-deprecation --import tsx/esm src/cli/entrypoint.tsx",
+    "build": "node scripts/build.mjs",
+    "upload:node": "./scripts/upload-node-binary.sh",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:studio": "drizzle-kit studio"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.13",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.2.14",
+    "drizzle-kit": "^0.18.1",
+    "esbuild": "^0.28.0",
+    "ink-testing-library": "^4.0.0",
+    "javascript-obfuscator": "^5.4.1",
+    "tsx": "^4.0.0",
+    "typescript": "^5.0.0",
+    "vitest": "^4.0.18"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.78.0",
+    "@modelcontextprotocol/sdk": "latest",
+    "better-sqlite3": "^12.6.2",
+    "chalk": "^5.3.0",
+    "drizzle-orm": "^0.45.1",
+    "figures": "^6.1.0",
+    "gray-matter": "^4.0.3",
+    "ink": "^6.8.0",
+    "ink-spinner": "^5.0.0",
+    "ink-text-input": "^6.0.0",
+    "jsonc-parser": "^3.3.1",
+    "marked": "^17.0.5",
+    "openai": "^6.25.0",
+    "react": "^19.2.4",
+    "strip-ansi": "^7.2.0",
+    "supports-hyperlinks": "^4.4.0",
+    "terminal-image": "^4.2.0",
+    "zod": "^4.3.6"
+  }
+}
