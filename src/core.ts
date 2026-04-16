@@ -329,8 +329,7 @@ export async function createCoreServices(
   // 13. SkillRegistry — load skills from disk (CC-compatible ~/. claude/skills/*/SKILL.md)
   const skillRegistry = new SkillRegistry()
   const skillDirs = [
-    { dir: path.join(os.homedir(), ".claude", "skills"), source: "user" as SkillSource },
-    { dir: path.join(config.cwd, ".itertron", "skills"), source: "project" as SkillSource },
+    { dir: path.join(os.homedir(), ".agents", "skills"), source: "user" as SkillSource },
   ]
   await Promise.all(skillDirs.map(async ({ dir, source }) => {
     try {

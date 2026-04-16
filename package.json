@@ -10,7 +10,7 @@
   "description": "AI coding agent TUI built with TypeScript, React/Ink, and SQLite",
   "type": "module",
   "scripts": {
-    "dev": "node --no-deprecation --import tsx/esm src/cli/entrypoint.tsx",
+    "dev": "APP_VERSION=$(node -p \"require('./package.json').version\") node --no-deprecation --import tsx/esm src/cli/entrypoint.tsx",
     "build": "node scripts/build.mjs",
     "upload:node": "./scripts/upload-node-binary.sh",
     "test": "vitest run",

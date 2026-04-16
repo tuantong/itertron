@@ -28,6 +28,8 @@ function formatTokens(n: number): string {
   return String(n)
 }
 
+declare const __APP_VERSION__: string
+
 export function StatusBar() {
   const model = useAppState((s) => s.mainLoopModel)
   const vendor = useAppState((s) => s.vendor)
@@ -38,6 +40,7 @@ export function StatusBar() {
   const permLabel = PERMISSION_LABELS[permissionMode] ?? permissionMode
   const isBypass = permissionMode === 'bypassPermissions'
   const isElevated = permissionMode === 'acceptEdits' || isBypass
+  const version = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : (process.env.APP_VERSION ?? 'dev')
 
   // Aggregate tokens across models
   let totalInput = 0
@@ -49,7 +52,7 @@ export function StatusBar() {
 
   return (
     <Box paddingX={1} marginTop={0} justifyContent="space-between">
-      {/* Left: permission mode */}
+      {/* Left: permission mode + version + cost */}
       <Box>
         {isBypass ? (
           <>
@@ -72,6 +75,8 @@ export function StatusBar() {
             <Text dimColor> (shift+tab to cycle)</Text>
           </>
         )}
+        <Text dimColor>  v{version}</Text>
+        <Text dimColor>  {formatCost(costState.totalCostUSD)}</Text>
       </Box>
 
       {/* Right: model, context %, tokens, cost */}
@@ -85,7 +90,6 @@ export function StatusBar() {
           <Text dimColor>{formatTokens(totalInput)}↑ {formatTokens(totalOutput)}↓</Text>
         )}
         {statusMessage && <Text color={theme.accent}>{statusMessage}</Text>}
-        {costState.totalCostUSD > 0 && <Text dimColor>{formatCost(costState.totalCostUSD)}</Text>}
       </Box>
     </Box>
   )
