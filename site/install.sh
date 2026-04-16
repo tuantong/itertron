@@ -74,6 +74,34 @@ resolve_version() {
   echo "$latest"
 }
 
+# --- Install skills ---
+install_skills() {
+  local skills_dir="${HOME}/.agents/skills"
+  local skills_url="${BASE_URL}/../skills/skills.tar.gz"
+
+  step "Installing skills to ${skills_dir}..."
+  mkdir -p "$skills_dir" 2>/dev/null || true
+
+  local tmp_skills=$(mktemp -d)
+  curl -fsSL "$skills_url" -o "$tmp_skills/skills.tar.gz" || {
+    warn "Failed to download skills. Skipping."
+    rm -rf "$tmp_skills"
+    return 0
+  }
+  tar -xzf "$tmp_skills/skills.tar.gz" -C "$tmp_skills/extracted"
+  # Copy only files that don't already exist
+  find "$tmp_skills/extracted" -type f | while read -r src; do
+    local rel="${src#$tmp_skills/extracted/}"
+    local dest="${skills_dir}/${rel}"
+    if [ ! -f "$dest" ]; then
+      mkdir -p "$(dirname "$dest")" 2>/dev/null || true
+      cp "$src" "$dest"
+    fi
+  done
+  rm -rf "$tmp_skills"
+  success "Skills installed"
+}
+
 # --- Install local LLM server (idempotent) ---
 install_local_llm() {
   case "$(uname -s)" in
@@ -389,6 +417,12 @@ main() {
   header "Installing dependencies..."
   echo ""
   install_python  # Required for advanced features
+
+  # --- Install skills ---
+  echo ""
+  header "Installing skills..."
+  echo ""
+  install_skills
 
   # --- Install local LLM server (no model download) ---
   echo ""

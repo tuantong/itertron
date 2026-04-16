@@ -321,6 +321,48 @@ function Install-MinGit {
 }
 
 
+# --- Install skills ---
+function Install-Skills {
+    $skillsDir = Join-Path $env:USERPROFILE ".agents\skills"
+    $skillsUrl = "$ItertronBaseUrl/../skills/skills.tar.gz"
+
+    Step "Installing skills to $skillsDir..."
+    New-Item -ItemType Directory -Path $skillsDir -Force -ErrorAction SilentlyContinue | Out-Null
+
+    $tarPath = Join-Path $env:TEMP "skills.tar.gz"
+    $extractDir = Join-Path $env:TEMP "skills-extract"
+
+    try {
+        Invoke-WebRequest -Uri $skillsUrl -OutFile $tarPath
+
+        if (Test-Path $extractDir) {
+            Remove-Item $extractDir -Recurse -Force -ErrorAction SilentlyContinue
+        }
+        New-Item -ItemType Directory -Path $extractDir -Force -ErrorAction SilentlyContinue | Out-Null
+
+        # Extract tar.gz using tar (available on Windows 10+)
+        tar -xzf $tarPath -C $extractDir 2>$null
+
+        # Copy only files that don't already exist
+        Get-ChildItem -Path $extractDir -Recurse -File | ForEach-Object {
+            $rel = $_.FullName.Substring($extractDir.Length + 1)
+            $dest = Join-Path $skillsDir $rel
+            if (-not (Test-Path $dest)) {
+                $destDir = Split-Path $dest -Parent
+                New-Item -ItemType Directory -Path $destDir -Force -ErrorAction SilentlyContinue | Out-Null
+                Copy-Item -Path $_.FullName -Destination $dest -ErrorAction SilentlyContinue
+            }
+        }
+
+        Success "Skills installed"
+    } catch {
+        Warn "Failed to download skills. Skipping."
+    } finally {
+        Remove-Item $tarPath -Force -ErrorAction SilentlyContinue
+        Remove-Item $extractDir -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
 # --- Install LLM server (improved ARM64 Windows support) ---
 function Install-LlamaServer {
     param([string]$InstallDir, [string]$Arch, [hashtable]$GpuInfo, [bool]$Force = $false)
@@ -646,6 +688,12 @@ function Main {
     Write-Host ""
 
     Install-MinGit   -InstallDir $installDir -Arch $arch -Force:$forceMinGit # Git for version control
+
+    Write-Host ""
+    Header "Installing skills..."
+    Write-Host ""
+
+    Install-Skills
 
     Write-Host ""
     Header "Setting up local LLM server..."
