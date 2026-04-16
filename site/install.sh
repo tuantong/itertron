@@ -88,6 +88,7 @@ install_skills() {
     rm -rf "$tmp_skills"
     return 0
   }
+  mkdir -p "$tmp_skills/extracted"
   tar -xzf "$tmp_skills/skills.tar.gz" -C "$tmp_skills/extracted"
   # Copy only files that don't already exist
   find "$tmp_skills/extracted" -type f | while read -r src; do
