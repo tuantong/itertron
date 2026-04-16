@@ -1,4 +1,6 @@
 import React from 'react'
+import os from 'node:os'
+import path from 'node:path'
 import { Box, Text } from 'ink'
 import { theme } from '../../constants/theme.js'
 import type { PermissionMode } from '../../core/state/AppState.js'
@@ -77,6 +79,7 @@ export function StatusBar() {
         )}
         <Text dimColor>  v{version}</Text>
         <Text dimColor>  {formatCost(costState.totalCostUSD)}</Text>
+        <Text dimColor>  {path.join(os.homedir(), '.agents')}</Text>
       </Box>
 
       {/* Right: model, context %, tokens, cost */}
