@@ -168,12 +168,17 @@ async function* streamLocalMessages(
     const choice = chunk.choices?.[0]
 
     if (choice) {
-      const delta = choice.delta as typeof choice.delta & { reasoning?: string }
+      const delta = choice.delta as typeof choice.delta & {
+        reasoning?: string
+        reasoning_content?: string
+      }
 
-      // Reasoning models (e.g. qwen3.5) emit thinking tokens in a
-      // non-standard "reasoning" field while "content" stays empty.
-      if (delta.reasoning) {
-        yield { type: "thinking-delta", text: delta.reasoning }
+      // Reasoning models emit thinking tokens in a non-standard field while
+      // "content" stays empty: "reasoning" (e.g. qwen3.5 via mlx-lm) or
+      // "reasoning_content" (SGLang, vLLM, llama-server).
+      const reasoning = delta.reasoning ?? delta.reasoning_content
+      if (reasoning) {
+        yield { type: "thinking-delta", text: reasoning }
       }
 
       if (delta.content) {
